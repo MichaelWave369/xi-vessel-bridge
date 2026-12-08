@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 
 from xi_first_presence import fingerprint, require, validate, Observer, SyntheticReader
 from xi_roundtable_fixture import fixture_page
+from xi_wal_snapshot import wal_bytes
 
 MAX_DB = 64 * 1024 * 1024
 SYNTHETIC = "SYNTHETIC_UNTRUSTED_EXTERNAL_DATA"
@@ -50,10 +51,10 @@ def cold_bytes(path):
     return data[:18] + b"\x01\x01" + data[20:]
 
 
-def snapshot(path, provenance):
+def snapshot(path, provenance, recover_wal=False):
     require(provenance in (SYNTHETIC, LIVE))
     with closing(sqlite3.connect(":memory:")) as con:
-        con.deserialize(cold_bytes(path))
+        con.deserialize(wal_bytes(path) if recover_wal else cold_bytes(path))
         con.execute("PRAGMA trusted_schema=OFF")
         con.execute("PRAGMA query_only=ON")
         objects = con.execute("SELECT name,type FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'").fetchall()
@@ -110,13 +111,24 @@ def synthetic_snapshot():
         return snapshot(path, SYNTHETIC)
 
 
-def actual_snapshot():
+def synthetic_wal_snapshot():
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "fixture.sqlite"
+        obs = Observer(path, SyntheticReader([fixture_page()]), Path(tmp)/"PAUSED")
+        try:
+            obs.poll_once()
+            return snapshot(path, SYNTHETIC, recover_wal=True)
+        finally:
+            obs.close()
+
+
+def actual_snapshot(recover_wal=False):
     require(os.name == "nt")
     root = Path(os.environ["LOCALAPPDATA"])
     require(root.is_absolute() and root.drive and not str(root).startswith("\\\\"))
     for p in (root, root/"Phi369", root/"Phi369"/"XiLivingSeat"):
         regular(p, directory=True)
-    return snapshot(root/"Phi369"/"XiLivingSeat"/"observer.sqlite", LIVE)
+    return snapshot(root/"Phi369"/"XiLivingSeat"/"observer.sqlite", LIVE, recover_wal)
 
 
 def receipt(data):
@@ -174,13 +186,17 @@ def main():
     parser.add_argument("--authorize-local-ledger", action="store_true")
     parser.add_argument("--observer-stopped", action="store_true")
     parser.add_argument("--qualification", action="store_true")
+    parser.add_argument("--recover-wal", action="store_true")
     args = parser.parse_args()
     try:
         require(args.authorize_local_ledger == args.observer_stopped)
         require(not (args.authorize_local_ledger and args.qualification))
-        data = actual_snapshot() if args.authorize_local_ledger else synthetic_snapshot()
+        data = actual_snapshot(args.recover_wal) if args.authorize_local_ledger else (synthetic_wal_snapshot() if args.recover_wal else synthetic_snapshot())
         if args.qualification:
-            print(json.dumps(receipt(data)))
+            report = receipt(data)
+            if args.recover_wal:
+                report["wal_recovery"] = True
+            print(json.dumps(report))
         else:
             display(data)
         return 0
