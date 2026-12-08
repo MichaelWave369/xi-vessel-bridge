@@ -8,10 +8,12 @@ import os
 
 from xi_roundtable_fixture import fixture_page
 from xi_first_presence import canonical, fingerprint, require
+from xi_voice_governance import evaluate, REVISION
 
 APP_ID = 0x58495631
 FIXTURE = fixture_page()
 BINDINGS = {m["id"]: fingerprint(m) for m in FIXTURE["messages"]}
+# Historical digest domain retained so R1.0 drafts survive upgrade.
 POLICY = "LOCAL_SYNTHETIC_ONLY_JOYVEIN_UNAVAILABLE"
 
 
@@ -78,7 +80,20 @@ class Voice:
         require(set(payload)=={"text","request_id","reply_to"} and payload["reply_to"]==reply and payload["request_id"]=="synthetic-"+ident)
         require(fingerprint({"payload":payload,"binding":binding,"policy":POLICY})==digest)
         return {"id":ident,"payload":payload,"digest":digest,"state":state,"policy":POLICY,
-                "posting_authority":False,"classification":"SYNTHETIC_ONLY"}
+                "posting_authority":False,"classification":"SYNTHETIC_ONLY",
+                "governance_revision":REVISION}
+
+    def history_valid(self, ident, digest, state):
+        expected = {
+            "draft": ["created"],
+            "approved": ["created", "approved"],
+            "rejected": ["created", "rejected"],
+            "simulated": ["created", "approved", "simulated"],
+        }
+        rows = self.db.execute(
+            "SELECT action,digest FROM decisions WHERE draft_id=? ORDER BY seq",
+            (ident,)).fetchall()
+        return state in expected and rows == [(a,digest) for a in expected[state]]
 
     def decide(self, ident, digest, approve):
         require(type(approve) is bool)
@@ -86,6 +101,7 @@ class Voice:
             self.active()
             p=self.preview(ident)
             require(p["state"]=="draft" and p["digest"]==digest)
+            require(self.history_valid(ident,digest,"draft"))
             status="approved" if approve else "rejected"
             self.db.execute("UPDATE drafts SET state=? WHERE id=?",(status,ident))
             self.db.execute("INSERT INTO decisions(draft_id,action,digest) VALUES(?,?,?)",(ident,status,digest))
@@ -98,6 +114,14 @@ class Voice:
             require(self.db.execute("SELECT count(*) FROM decisions WHERE draft_id=? AND action='approved' AND digest=?",(ident,digest)).fetchone()==(1,))
             reply=p["payload"]["reply_to"]
             prior=self.db.execute("SELECT draft_id,digest FROM receipts WHERE reply_to=?",(reply,)).fetchone()
+            decision = evaluate(
+                action="simulate", classification=p["classification"], active=True,
+                binding_valid=p["digest"]==digest,
+                history_valid=self.history_valid(ident,digest,p["state"]),
+                human_approved=p["state"] in ("approved","simulated"),
+                duplicate_clear=(prior is None and p["state"]=="approved") or
+                                (prior==(ident,digest) and p["state"]=="simulated"))
+            require(decision.permitted and not decision.posting_authority)
             if prior is None:
                 require(p["state"]=="approved")
                 self.db.execute("INSERT INTO receipts VALUES(?,?,?)",(reply,ident,digest))
@@ -105,7 +129,8 @@ class Voice:
                 self.db.execute("INSERT INTO decisions(draft_id,action,digest) VALUES(?, 'simulated',?)",(ident,digest))
             else:
                 require(prior==(ident,digest) and p["state"]=="simulated")
-        return {"status":"SIMULATED_ONLY","draft_id":ident,"digest":digest,"transmitted":False,"posting_authority":False}
+        return {"status":"SIMULATED_ONLY","draft_id":ident,"digest":digest,"transmitted":False,"posting_authority":False,
+                "governance_revision":REVISION,"governance_decision":decision.reason}
 
     def stop(self):
         with self.tx():
@@ -138,7 +163,7 @@ def display(voice):
     root=tk.Tk()
     root.title("Phi First Voice — SYNTHETIC ONLY")
     root.geometry("950x700")
-    ttk.Label(root,text="Synthetic rehearsal only. JoyVein broker unavailable; no external authority.").pack()
+    ttk.Label(root,text="Synthetic rehearsal only. Independent approval gate; no external authority.").pack()
     ttk.Label(root,text="Never enter private room content or credentials.").pack()
     target=tk.StringVar(value="1")
     ttk.Combobox(root,textvariable=target,values=["1","2"],state="readonly").pack()
