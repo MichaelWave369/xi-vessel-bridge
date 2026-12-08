@@ -73,7 +73,9 @@ class VoiceTests(unittest.TestCase):
     def test_foreign_database_refused(self):
         import sqlite3
         path=self.path.with_name("other.sqlite")
-        with sqlite3.connect(path) as c:c.execute("CREATE TABLE unrelated(x)")
+        from contextlib import closing
+        with closing(sqlite3.connect(path)) as c, c:
+            c.execute("CREATE TABLE unrelated(x)")
         before=path.read_bytes()
         with self.assertRaises(ValueError):Voice(path)
         self.assertEqual(before,path.read_bytes())
