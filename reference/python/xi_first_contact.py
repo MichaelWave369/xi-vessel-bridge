@@ -69,7 +69,7 @@ def field_shape(value, depth=0):
 
 def summarize(page, after):
     require(type(page) is dict)
-    events = page.get("events")
+    events = page.get("messages", page.get("events"))
     next_cursor, latest = page.get("next_cursor"), page.get("latest_id")
     more = page.get("has_more")
     # No assumption that latest equals next or that IDs are contiguous.
