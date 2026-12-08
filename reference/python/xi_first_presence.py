@@ -92,7 +92,11 @@ class Observer:
     """Transactional local ledger. This candidate accepts only synthetic readers."""
     def __init__(self, db, reader, pause_file):
         require(type(reader) is SyntheticReader)
+        self._initialize(db, reader, pause_file, "SYNTHETIC_UNTRUSTED_EXTERNAL_DATA")
+
+    def _initialize(self, db, reader, pause_file, provenance):
         self.reader = reader
+        self.provenance = provenance
         self.pause_file = Path(pause_file)
         self.conn = sqlite3.connect(db)
         self.conn.execute("PRAGMA journal_mode=WAL")
@@ -108,6 +112,13 @@ class Observer:
             carry_context TEXT NOT NULL, message_ids TEXT NOT NULL);
         """)
         self.conn.commit()
+        try:
+            require(self.conn.execute(
+                "SELECT COUNT(*) FROM observations WHERE provenance != ?",
+                (self.provenance,)).fetchone()[0] == 0)
+        except BaseException:
+            self.close()
+            raise
 
     def close(self):
         self.conn.close()
@@ -133,6 +144,8 @@ class Observer:
         self.conn.execute("BEGIN IMMEDIATE")
         try:
             require(self.cursor() == after and not self.paused())
+            require(self.conn.execute("SELECT COUNT(*) FROM observations WHERE provenance != ?",
+                                      (self.provenance,)).fetchone()[0] == 0)
             for m in page["messages"]:
                 h = fingerprint(m)
                 existing = self.conn.execute("SELECT digest FROM messages WHERE id=?", (m["id"],)).fetchone()
@@ -143,7 +156,7 @@ class Observer:
                                   (c["record_id"],fingerprint(c),canonical(c)))
             # The original context retains ordering, source claims and all inert route strings.
             self.conn.execute("INSERT INTO observations(after_cursor,next_cursor,page_digest,provenance,carry_context,message_ids) VALUES(?,?,?,?,?,?)",
-                              (after,n,fingerprint(page),"SYNTHETIC_UNTRUSTED_EXTERNAL_DATA",canonical(page["return_context"]),canonical([m["id"] for m in page["messages"]])))
+                              (after,n,fingerprint(page),self.provenance,canonical(page["return_context"]),canonical([m["id"] for m in page["messages"]])))
             pending = self.conn.execute("SELECT COUNT(*) FROM observations").fetchone()[0]
             require(pending <= 1000)
             require(not self.paused())
