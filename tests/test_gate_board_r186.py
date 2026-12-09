@@ -20,11 +20,11 @@ class ReadinessBoardTests(unittest.TestCase):
     def test_pages_and_offline_allowlist(self):
         for name in ("gates.html","gates.css","gates.js","gates-core.js"):
             self.assertTrue((self.root/name).is_file(),name)
-            self.assertIn('"./'+name+'"',(self.root/"sw.js").read_text())
-        homepage=(self.root/"index.html").read_text()
+            self.assertIn('"./'+name+'"',(self.root/"sw.js").read_text(encoding="utf-8"))
+        homepage=(self.root/"index.html").read_text(encoding="utf-8")
         self.assertIn("Eight views. One source of truth.",homepage)
         self.assertIn('href="./gates.html"',homepage)
-        board=(self.root/"gates.html").read_text()
+        board=(self.root/"gates.html").read_text(encoding="utf-8")
         self.assertIn("16 / 16 EXTERNAL GATES OUTSTANDING",board)
         self.assertIn("connect-src 'self'",board)
         self.assertIn("R18 REAL TWO-HOST: NOT RUN",board)

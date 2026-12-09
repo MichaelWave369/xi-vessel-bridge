@@ -39,7 +39,7 @@ class CanonicalReceiptTests(unittest.TestCase):
                 self.assertEqual(data["r18_real_two_host_pilot"],"NOT_RUN")
 
     def test_golden_byte_counts_and_hashes_are_locked(self):
-        pins=json.loads((ROOT/"fixtures"/"r189-golden-digests.json").read_text())
+        pins=json.loads((ROOT/"fixtures"/"r189-golden-digests.json").read_text(encoding="utf-8"))
         self.assertEqual(pins["schema"],"PhiXi.R18_9_GoldenDigests.v1")
         self.assertEqual(set(pins["cases"]),set(receipt.CASES))
         self.assertEqual(pins["source_payload_sha256"], pilot.sha(pilot.PAYLOAD))

@@ -210,9 +210,9 @@ class TwoHouseSimulationTests(unittest.TestCase):
 
     def test_conformance_envelope_shape_and_readonly_receipt(self):
         packet, answer = self.exchange()
-        schema = json.loads((ROOT / "spec" / "xi.exchange.v1.schema.json").read_text())
-        receipt_schema = json.loads((ROOT / "spec" / "receipt.schema.json").read_text())
-        tool_schema = json.loads((ROOT / "spec" / "tool-request.schema.json").read_text())
+        schema = json.loads((ROOT / "spec" / "xi.exchange.v1.schema.json").read_text(encoding="utf-8"))
+        receipt_schema = json.loads((ROOT / "spec" / "receipt.schema.json").read_text(encoding="utf-8"))
+        tool_schema = json.loads((ROOT / "spec" / "tool-request.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(set(packet), r181.ENVELOPE)
         self.assertTrue(set(schema["required"]) <= set(packet))
         self.assertEqual(packet["type"], "tool.request")

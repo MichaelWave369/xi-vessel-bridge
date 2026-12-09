@@ -1,4 +1,5 @@
 """Deterministic synthetic-only desk contract; no database path or live reader."""
+from contextlib import closing
 import json
 import sqlite3
 from pathlib import Path
@@ -36,7 +37,7 @@ def build_fixture():
         finally:
             observer.close()
         # Reopen independently, query only; no user-supplied source.
-        with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as con:
+        with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as con, con:
             con.execute("PRAGMA query_only=ON")
             messages = [{"id": i, "digest": d, "payload": json.loads(p)}
                         for i, d, p in con.execute("SELECT * FROM messages ORDER BY id")]

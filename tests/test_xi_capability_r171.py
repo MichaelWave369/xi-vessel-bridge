@@ -15,7 +15,7 @@ import xi_capability_r171 as r171
 class RegistryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.registry = json.loads((ROOT / "roadmap" / "capability-registry.json").read_text())
+        cls.registry = json.loads((ROOT / "roadmap" / "capability-registry.json").read_text(encoding="utf-8"))
 
     def data(self):
         return copy.deepcopy(self.registry)

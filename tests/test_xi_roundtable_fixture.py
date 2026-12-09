@@ -11,7 +11,7 @@ from xi_first_presence import fingerprint
 
 class RoundtableFixtureTests(unittest.TestCase):
     def test_replay_matches_committed_fixture(self):
-        expected = json.loads((ROOT / "fixtures/grand-roundtable/synthetic-ledger.json").read_text())
+        expected = json.loads((ROOT / "fixtures/grand-roundtable/synthetic-ledger.json").read_text(encoding="utf-8"))
         self.assertEqual(build_fixture(), expected)
         self.assertEqual(build_fixture(), expected)
 

@@ -164,7 +164,7 @@ class ColdIntakeTests(unittest.TestCase):
         report = self.root / "report.json"
         self.assertEqual(cold.main([*args, "--out", str(report)]), 0)
         self.assertTrue(report.is_file())
-        self.assertNotIn(str(self.root), report.read_text())
+        self.assertNotIn(str(self.root), report.read_text(encoding="utf-8"))
         self.assertEqual(cold.main(["--bundle=v28=/no/such/archive.zip"]), 2)
 
 

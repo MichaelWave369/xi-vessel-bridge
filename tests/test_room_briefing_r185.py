@@ -20,15 +20,15 @@ class RoomReentryTests(unittest.TestCase):
     def test_published_static_room_and_six_doorways(self):
         for name in ("room.html","room.js","room.css"):
             self.assertTrue((self.site/name).is_file())
-        index=(self.site/"index.html").read_text()
+        index=(self.site/"index.html").read_text(encoding="utf-8")
         self.assertIn('href="./room.html"',index)
         self.assertIn("Eight views. One source of truth.",index)
-        page=(self.site/"room.html").read_text()
+        page=(self.site/"room.html").read_text(encoding="utf-8")
         self.assertIn("connect-src 'none'",page)
         self.assertIn("REAL TWO-HOST TEST NOT RUN",page)
         self.assertIn("All 16 external readiness gates remain unresolved",page)
     def test_offline_worker_precaches_only_reviewed_room_assets(self):
-        worker=(self.site/"sw.js").read_text()
+        worker=(self.site/"sw.js").read_text(encoding="utf-8")
         for asset in ("room.html","room.js","room.css"):
             self.assertIn('"./'+asset+'"',worker)
         self.assertIn("url.origin !== self.location.origin",worker)
