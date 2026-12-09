@@ -101,6 +101,7 @@ FIXTURES={
 
 
 class Passage:
+    application_id = APP_ID
     def __init__(self,path):
         self.db=sqlite3.connect(path,isolation_level=None)
         try:
@@ -110,11 +111,11 @@ class Passage:
                 app=self.db.execute("PRAGMA application_id").fetchone()[0]
                 objects=dict(self.db.execute("SELECT name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'"))
                 if app==0 and not objects:
-                    self.db.execute("PRAGMA application_id="+str(APP_ID))
+                    self.db.execute("PRAGMA application_id="+str(self.application_id))
                     for ddl in SCHEMA.values():self.db.execute(ddl)
                     self.db.execute("INSERT INTO state VALUES(1,0,'draft',?,NULL,NULL,NULL,0)",(DIGEST,))
                     self.record("created")
-                else:require(app==APP_ID and objects==SCHEMA)
+                else:require(app==self.application_id and objects==SCHEMA)
                 require(self.db.execute("PRAGMA integrity_check").fetchall()==[("ok",)])
                 self.inspect()
         except BaseException:
