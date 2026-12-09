@@ -1,0 +1,2 @@
+# Preserve the exact hashed capsule fixture bytes on every checkout.
+examples/sample-capsule.txt -text

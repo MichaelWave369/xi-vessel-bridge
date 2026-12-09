@@ -83,7 +83,7 @@ def read_private_signer(path: str) -> Ed25519PrivateKey:
     """Read operator-held raw Ed25519 seed, NOT Xi API key or tessera."""
     if Path(path).is_symlink():
         raise ReviewError("signing_key_unavailable")
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
     try:
         fd = os.open(path, flags)
         try:

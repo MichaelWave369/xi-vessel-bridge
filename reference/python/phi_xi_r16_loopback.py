@@ -6,6 +6,7 @@ A pinned Ed25519 key authenticates a test identity only, NOT a human or Xi seat.
 """
 from __future__ import annotations
 
+from contextlib import closing
 import argparse
 import base64
 import hashlib
@@ -123,7 +124,7 @@ def load_private(path):
 def write_demo_private(path, key):
     raw = key.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
                             serialization.NoEncryption())
-    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0), 0o600)
     with os.fdopen(fd, "wb") as f:
         f.write(raw)
 
@@ -142,14 +143,18 @@ class Gate:
         self.db = self.state / "r16.sqlite3"
         if self.db.is_symlink():
             raise Refused("ledger cannot be a symlink")
-        with self.connect() as cx:
+        with closing(self.connect()) as cx, cx:
             cx.execute("CREATE TABLE IF NOT EXISTS issued (id TEXT PRIMARY KEY, nonce TEXT NOT NULL, peer TEXT NOT NULL, room TEXT NOT NULL, expires INTEGER NOT NULL, spent INTEGER NOT NULL DEFAULT 0)")
             cx.execute("CREATE TABLE IF NOT EXISTS revoked (peer TEXT PRIMARY KEY, ts INTEGER NOT NULL)")
 
     def connect(self):
         cx = sqlite3.connect(self.db, timeout=5, isolation_level=None)
-        cx.execute("PRAGMA busy_timeout=5000")
-        return cx
+        try:
+            cx.execute("PRAGMA busy_timeout=5000")
+            return cx
+        except BaseException:
+            cx.close()
+            raise
 
     def permitted(self, cx):
         if (self.state / "PAUSED").exists():
@@ -163,7 +168,7 @@ class Gate:
         now = int(time.time()) if now is None else int(now)
         token_id = secrets.token_hex(16)
         nonce = secrets.token_urlsafe(24)
-        with self.connect() as cx:
+        with closing(self.connect()) as cx, cx:
             cx.execute("BEGIN IMMEDIATE")
             self.permitted(cx)
             cx.execute("INSERT INTO issued(id, nonce, peer, room, expires) VALUES (?,?,?,?,?)",
@@ -179,7 +184,7 @@ class Gate:
                 not isinstance(proof["client_nonce"], str) or len(proof["client_nonce"]) < 16 or
                 type(proof["ts"]) is not int or abs(proof["ts"] - now) > TTL):
             raise Refused("proof binding or freshness invalid")
-        with self.connect() as cx:
+        with closing(self.connect()) as cx, cx:
             cx.execute("BEGIN IMMEDIATE")
             self.permitted(cx)
             row = cx.execute("SELECT nonce,peer,room,expires,spent FROM issued WHERE id=?",
@@ -202,7 +207,7 @@ class Gate:
                     proof_sha256=sha256(canonical(proof)), ts=now, status="fixture-accepted")
 
     def revoke(self):
-        with self.connect() as cx:
+        with closing(self.connect()) as cx, cx:
             cx.execute("BEGIN IMMEDIATE")
             cx.execute("INSERT OR REPLACE INTO revoked(peer,ts) VALUES (?,?)",
                        (self.pinned, int(time.time())))
@@ -242,7 +247,8 @@ def post_json(port, route, payload):
         with urlopen(req, timeout=3) as resp:
             return resp.status, json.loads(resp.read(MAX_BODY + 1))
     except HTTPError as exc:
-        return exc.code, json.loads(exc.read(MAX_BODY + 1))
+        with closing(exc):
+            return exc.code, json.loads(exc.read(MAX_BODY + 1))
 
 
 def serve(args):

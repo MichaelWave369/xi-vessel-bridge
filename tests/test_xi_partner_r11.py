@@ -144,13 +144,13 @@ class R11ReviewTests(unittest.TestCase):
     def test_private_signer_file_permissions(self):
         with tempfile.TemporaryDirectory() as root:
             keyfile = Path(root) / "reviewer.raw"
-            signer = Ed25519PrivateKey.generate()
+            signer = Ed25519PrivateKey.from_private_bytes(bytes([13, 10, 26]) + bytes(range(29)))
             from cryptography.hazmat.primitives import serialization
             private = signer.private_bytes(
                 encoding=serialization.Encoding.Raw,
                 format=serialization.PrivateFormat.Raw,
                 encryption_algorithm=serialization.NoEncryption())
-            fd = os.open(keyfile, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            fd = os.open(keyfile, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
             with os.fdopen(fd, "wb") as target:
                 target.write(private)
             read = read_private_signer(str(keyfile))

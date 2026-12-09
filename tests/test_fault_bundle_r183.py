@@ -21,12 +21,12 @@ class FaultBundleTests(unittest.TestCase):
     def test_site_contains_all_static_public_fault_files(self):
         for asset in ("fault.html","fault.css","fault.js","fault-core.js"):
             self.assertTrue((self.site/asset).is_file(),asset)
-        self.assertIn('href="./fault.html"',(self.site/"index.html").read_text())
-        self.assertIn('href="./fault.html"',(self.site/"lab.html").read_text())
-        self.assertIn("Eight views. One source of truth.",(self.site/"index.html").read_text())
+        self.assertIn('href="./fault.html"',(self.site/"index.html").read_text(encoding="utf-8"))
+        self.assertIn('href="./fault.html"',(self.site/"lab.html").read_text(encoding="utf-8"))
+        self.assertIn("Eight views. One source of truth.",(self.site/"index.html").read_text(encoding="utf-8"))
 
     def test_self_contained_page_cannot_issue_network_calls(self):
-        html=(self.site/"fault.html").read_text()
+        html=(self.site/"fault.html").read_text(encoding="utf-8")
         self.assertIn("connect-src 'none'",html)
         self.assertIn("worker-src 'none'",html)
         self.assertIn("LIVE_XI_CONNECTED=false",html)
@@ -34,7 +34,7 @@ class FaultBundleTests(unittest.TestCase):
         self.assertIn('src="./fault.js"',html)
 
     def test_offline_worker_caches_only_known_sandbox_assets(self):
-        worker=(self.site/"sw.js").read_text()
+        worker=(self.site/"sw.js").read_text(encoding="utf-8")
         for asset in ("fault.html","fault.css","fault.js","fault-core.js"):
             self.assertIn('"./'+asset+'"',worker)
         self.assertIn('url.origin !== self.location.origin',worker)

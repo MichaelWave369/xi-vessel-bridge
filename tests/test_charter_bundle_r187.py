@@ -20,22 +20,22 @@ class CharterSourceTests(unittest.TestCase):
  @classmethod
  def tearDownClass(cls): cls.t.cleanup()
  def test_exact_original_R18_fixture_and_unapproved_preflight_bundled(self):
-  fixture=json.loads((self.dist/"handoff"/"synthetic-fixture.json").read_text())
-  draft=json.loads((self.dist/"handoff"/"pilot-preflight-draft.json").read_text())
+  fixture=json.loads((self.dist/"handoff"/"synthetic-fixture.json").read_text(encoding="utf-8"))
+  draft=json.loads((self.dist/"handoff"/"pilot-preflight-draft.json").read_text(encoding="utf-8"))
   self.assertEqual(fixture,r18.fixture())
   self.assertEqual(draft,r18.draft())
   self.assertEqual(r18.verify_fixture(fixture)["sha256"],r18.sha(r18.PAYLOAD))
   self.assertEqual(r18.inspect_preflight(draft)["pilot_status"],"BLOCKED_PENDING_INDEPENDENT_PROOF")
   self.assertEqual(len(r18.PAYLOAD),88)
  def test_eighth_site_door_and_offline_allowlist(self):
-  html=(self.dist/"index.html").read_text()
+  html=(self.dist/"index.html").read_text(encoding="utf-8")
   self.assertIn("Eight views. One source of truth.",html)
   self.assertIn('href="./charter.html"',html)
-  page=(self.dist/"charter.html").read_text()
+  page=(self.dist/"charter.html").read_text(encoding="utf-8")
   self.assertIn("Human approval from either house",page)
   self.assertIn("connect-src 'self'",page)
   self.assertIn("R18 TWO-HOST: NOT RUN",page)
-  worker=(self.dist/"sw.js").read_text()
+  worker=(self.dist/"sw.js").read_text(encoding="utf-8")
   for f in ("charter.html","charter.css","charter-core.js","charter.js"):
    self.assertTrue((self.dist/f).is_file(),f)
    self.assertIn('"./'+f+'"',worker)

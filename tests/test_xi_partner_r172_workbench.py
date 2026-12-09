@@ -17,7 +17,7 @@ import xi_partner_r172_workbench as intake
 class IntakeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.reg = json.loads((ROOT / "roadmap" / "capability-registry.json").read_text())
+        cls.reg = json.loads((ROOT / "roadmap" / "capability-registry.json").read_text(encoding="utf-8"))
 
     def fake_response(self):
         return {

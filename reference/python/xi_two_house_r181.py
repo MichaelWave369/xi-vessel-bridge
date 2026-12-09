@@ -10,6 +10,7 @@ No sockets, browser, server bind, external files, credentials or remote tools.
 """
 from __future__ import annotations
 
+from contextlib import closing
 import argparse
 import base64
 from datetime import datetime, timezone
@@ -140,7 +141,7 @@ class House:
         self.gate = r16.Gate(self.state, key, peer_pin, ROOM)
         self.db = self.state / "r181.sqlite3"
         require(not self.db.is_symlink(), "ledger must not be symlink")
-        with self.connect() as cx:
+        with closing(self.connect()) as cx, cx:
             cx.execute("CREATE TABLE IF NOT EXISTS requests (request_id TEXT PRIMARY KEY,"
                        " sender TEXT NOT NULL, request_sha TEXT NOT NULL,"
                        " result_sha TEXT NOT NULL, processed_at INTEGER NOT NULL)")
@@ -152,11 +153,15 @@ class House:
 
     def connect(self):
         cx = sqlite3.connect(self.db, timeout=5)
-        cx.execute("PRAGMA busy_timeout=5000")
-        return cx
+        try:
+            cx.execute("PRAGMA busy_timeout=5000")
+            return cx
+        except BaseException:
+            cx.close()
+            raise
 
     def permit(self):
-        with self.gate.connect() as cx:
+        with closing(self.gate.connect()) as cx, cx:
             self.gate.permitted(cx)
 
     def ready(self):
@@ -191,7 +196,7 @@ class House:
                      session=self.session, request_id=str(uuid.uuid4()),
                      payload={"operation": OPERATION, "permission_requested": "read_only",
                               "input": r18.fixture(), "dry_run": True}, now=now)
-        with self.connect() as cx:
+        with closing(self.connect()) as cx, cx:
             cx.execute("INSERT INTO outgoing(request_id,request_sha) VALUES (?,?)",
                        (doc["request_id"], r16.sha256(r16.canonical(doc))))
         return doc
@@ -222,7 +227,7 @@ class House:
                                  "receipt": receipt}, now=now)
         # Commit before returning a signed receipt. If interrupted after commit,
         # fail closed: never execute a duplicate accepted request ID.
-        with self.connect() as cx:
+        with closing(self.connect()) as cx, cx:
             cx.execute("BEGIN IMMEDIATE")
             try:
                 cx.execute("INSERT INTO requests(request_id,sender,request_sha,result_sha,processed_at)"
@@ -254,7 +259,7 @@ class House:
                 receipt["artifact_sha256"] == r18.sha(r18.PAYLOAD) and
                 receipt["recorded_at"] == result["created_at"],
                 "result receipt mismatch")
-        with self.connect() as cx:
+        with closing(self.connect()) as cx, cx:
             cx.execute("BEGIN IMMEDIATE")
             row = cx.execute("SELECT request_sha,confirmed FROM outgoing WHERE request_id=?",
                              (result["request_id"],)).fetchone()

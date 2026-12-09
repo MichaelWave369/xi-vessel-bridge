@@ -46,7 +46,7 @@ class GatewayTests(unittest.TestCase):
         self.assertIn("Content-Security-Policy", html)
 
     def test_handoff_manifest_matches_exact_bytes(self):
-        info = json.loads((self.root / "handoff" / "manifest.json").read_text())
+        info = json.loads((self.root / "handoff" / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(info["schema"], gateway.SCHEMA)
         self.assertEqual(info["authority"], "none")
         self.assertFalse(info["live_xi_connected"])
@@ -59,24 +59,24 @@ class GatewayTests(unittest.TestCase):
 
     def test_request_registry_binding(self):
         reg = regtool.read_json(self.root / "capability-registry.json")
-        request = json.loads((self.root / "handoff" / "request.json").read_text())
+        request = json.loads((self.root / "handoff" / "request.json").read_text(encoding="utf-8"))
         self.assertEqual(request["registry_sha256"], regtool.document_hash(reg))
         self.assertFalse(request["authorization_from_response"])
         self.assertEqual(len(request["slots"]), 13)
 
     def test_synthetic_fixture_verified(self):
-        item = json.loads((self.root / "handoff" / "synthetic-fixture.json").read_text())
+        item = json.loads((self.root / "handoff" / "synthetic-fixture.json").read_text(encoding="utf-8"))
         self.assertEqual(pilot.verify_fixture(item)["status"], "OFFLINE_SYNTHETIC_FIXTURE_VERIFIED")
 
     def test_preflight_and_transcript_not_promoted(self):
-        preflight = json.loads((self.root / "handoff" / "pilot-preflight-draft.json").read_text())
-        transcript = json.loads((self.root / "handoff" / "transcript-template.json").read_text())
+        preflight = json.loads((self.root / "handoff" / "pilot-preflight-draft.json").read_text(encoding="utf-8"))
+        transcript = json.loads((self.root / "handoff" / "transcript-template.json").read_text(encoding="utf-8"))
         self.assertEqual(pilot.inspect_preflight(preflight)["pilot_status"],
                          "BLOCKED_PENDING_INDEPENDENT_PROOF")
         self.assertEqual(pilot.inspect_transcript(transcript)["status"], "NOT_RUN")
 
     def test_offline_allowlist_covers_all_site_files_and_no_remote_origins(self):
-        script = (self.root / "sw.js").read_text()
+        script = (self.root / "sw.js").read_text(encoding="utf-8")
         self.assertNotIn("__VERSION__", script)
         self.assertNotIn("https://", script)
         self.assertIn('if (url.origin !== self.location.origin', script)
@@ -95,13 +95,13 @@ class GatewayTests(unittest.TestCase):
                          (self.root / "handoff" / "manifest.json").read_bytes())
 
     def test_handoff_html_does_not_claim_partner_approval(self):
-        html = (self.root / "index.html").read_text()
+        html = (self.root / "index.html").read_text(encoding="utf-8")
         self.assertIn("No system has to surrender authority", html)
         self.assertIn("Two houses.", html)
         self.assertIn('rel="noopener noreferrer"', html)
 
     def test_no_undocumented_static_external_scripts(self):
-        html = (self.root / "index.html").read_text()
+        html = (self.root / "index.html").read_text(encoding="utf-8")
         tags = re.findall(r'<script\b[^>]*src="([^"]+)"', html)
         self.assertEqual(tags, ["./commons.js"])
         self.assertTrue(all(not x.startswith(("https://", "http://")) for x in tags))

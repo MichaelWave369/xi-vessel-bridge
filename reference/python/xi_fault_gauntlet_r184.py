@@ -9,6 +9,7 @@ The redacted summary contains no key, signed message, session ID or transcript.
 """
 from __future__ import annotations
 
+from contextlib import closing
 import argparse
 import copy
 import json
@@ -63,7 +64,7 @@ def denied(worker, command, **items):
 
 
 def count_commits(directory):
-    with sqlite3.connect(str(Path(directory) / "r181.sqlite3")) as cx:
+    with closing(sqlite3.connect(str(Path(directory) / "r181.sqlite3"))) as cx, cx:
         return cx.execute("SELECT COUNT(*) FROM requests").fetchone()[0]
 
 
